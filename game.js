@@ -1,0 +1,17 @@
+'use strict';
+const $=id=>document.getElementById(id), c=$('road'), g=c.getContext('2d'), lanes=[120,240,360];
+let state='ready', lane=1, x=240, score=0, best=0, level=1, obstacles=[], elapsed=0, spawn=0, offset=0,last=0;
+try{best=Number(localStorage.getItem('suman-best'))||0}catch(e){}
+function stats(){ $('stats').textContent=`Score: ${Math.floor(score)} | Best: ${best} | Level: ${level}`; }
+function panel(title,msg,button){$('heading').textContent=title;$('message').textContent=msg;$('start').textContent=button;$('overlay').hidden=false;}
+function start(){if(state==='paused'){state='playing';$('overlay').hidden=true;$('pause').textContent='Pause';return}state='playing';lane=1;x=240;score=0;level=1;obstacles=[];elapsed=0;spawn=.7;offset=0;$('overlay').hidden=true;$('pause').textContent='Pause';stats()}
+function pause(){if(state==='playing'){state='paused';panel('Paused','Take a break. Your ride is waiting.','Resume');$('pause').textContent='Resume'}else if(state==='paused')start()}
+function move(d){if(state==='playing')lane=Math.max(0,Math.min(2,lane+d))}
+$('start').onclick=start;$('pause').onclick=pause;$('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);
+addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','a','d','A','D'].includes(e.key)){if(e.target.tagName==='BUTTON'&&e.key===' ')return;e.preventDefault();if(e.repeat)return;if(e.key===' ')pause();else move(['ArrowLeft','a','A'].includes(e.key)?-1:1)}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
+function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
+function bike(x,y){rect(x-9,y-31,18,62,'#10151e');rect(x-15,y-19,30,38,'#36d6bc');rect(x-8,y-21,16,14,'#e7faff');rect(x-23,y-12,46,5,'#a6bacd');rect(x-11,y-4,22,23,'#24364c');g.fillStyle='#ffd078';g.beginPath();g.arc(x,y-4,10,0,Math.PI*2);g.fill();rect(x-7,y+23,14,5,'#ff555e')}
+function obstacle(o){let x=lanes[o.l],y=o.y;if(o.bar){rect(x-38,y-15,76,30,'#f5b84e');for(let i=0;i<4;i++)rect(x-34+i*19,y-15,8,30,'#384253');return}rect(x-30,y-43,60,86,'#172332');rect(x-27,y-40,54,80,o.color);rect(x-20,y-25,40,19,'#b6dce9');rect(x-20,y+13,40,15,'#314c62');rect(x-24,y+33,12,5,'#ff5967');rect(x+12,y+33,12,5,'#ff5967')}
+function draw(){rect(0,0,480,640,'#28715e');rect(48,0,384,640,'#293646');rect(48,0,8,640,'#f3e8c8');rect(424,0,8,640,'#f3e8c8');for(let y=-80+offset;y<640;y+=80){rect(178,y,4,38,'#b6c1c9');rect(298,y,4,38,'#b6c1c9');rect(22,y,12,35,'#43947a');rect(446,y,12,35,'#43947a')}for(const o of obstacles)obstacle(o);bike(x,550)}
+function update(dt){elapsed+=dt;score+=dt*12;level=1+Math.floor(score/180);let speed=Math.min(520,190+level*24);offset=(offset+speed*dt)%80;x+=Math.max(-dt*650,Math.min(dt*650,lanes[lane]-x));spawn-=dt;if(spawn<=0){let l=Math.floor(Math.random()*3);obstacles.push({l,y:-50,bar:Math.random()<.3,color:['#ee756c','#7f9fea','#e9bc62'][Math.floor(Math.random()*3)]});spawn=Math.max(.62,1.25-level*.035)}for(const o of obstacles){o.y+=speed*dt;if(Math.abs(x-lanes[o.l])<(o.bar?48:40)&&Math.abs(o.y-550)<(o.bar?42:68)){state='over';best=Math.max(best,Math.floor(score));try{localStorage.setItem('suman-best',best)}catch(e){}panel('Ride Over',`Score: ${Math.floor(score)} • Best: ${best}`,'Ride Again');break}}obstacles=obstacles.filter(o=>o.y<710);stats()}
+function frame(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;if(state==='playing')update(dt);draw();requestAnimationFrame(frame)}stats();requestAnimationFrame(frame);
